@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Studentská videa – přehled</title>
+  <style>
+    :root{
+      --bg:#0b1020;
+      --panel:#121931;
+      --muted:#94a3b8;
+      --text:#e6ecff;
+      --accent:#5b8eff;
+      --accent-2:#9fd6ff;
+      --chip:#1b2445;
+      --card:#0e1630;
+      --ok:#1e40af;
+      --ring:rgba(91,142,255,.35);
+    }
+    *{box-sizing: border-box}
+    html,body{margin:0;background:linear-gradient(180deg,#070b1a 0%,#0b1020 100%);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,"Helvetica Neue",Arial,"Apple Color Emoji","Segoe UI Emoji";}
+    a{color:inherit}
+    .wrap{max-width:1100px;margin-inline:auto;padding:24px}
+    header{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+    h1{font-size:clamp(20px,3vw,28px);margin:0 0 8px 0;letter-spacing:.3px}
+    .subtitle{color:var(--muted);font-size:14px}
+    .panel{margin-top:18px;background:var(--panel);border:1px solid #1c2444;border-radius:14px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.03)}
+    .filters{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:12px}
+    .filters .field{display:flex;flex-direction:column;gap:6px}
+    label{font-size:12px;color:var(--muted)}
+    select,input[type="text"]{
+      appearance:none;width:100%;padding:10px 12px;border-radius:10px;border:1px solid #243056;background:#0e1630;color:var(--text);
+      outline:none;box-shadow:none;transition:.2s border-color,.2s box-shadow;
+    }
+    select:focus,input[type="text"]:focus{border-color:var(--accent);box-shadow:0 0 0 4px var(--ring)}
+    .toggle{display:flex;align-items:center;gap:10px;justify-content:flex-end}
+    .toggle input{accent-color:var(--accent)}
+    .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+    .chip{background:var(--chip);color:#cbd5e1;border:1px solid #1e2a55;padding:6px 10px;border-radius:20px;font-size:12px}
+    .count{margin-top:10px;color:var(--muted);font-size:13px}
+    .grid{margin-top:16px;display:grid;grid-template-columns:repeat( auto-fill, minmax(260px, 1fr) );gap:14px}
+    .card{
+      background:var(--card);border:1px solid #1b2447;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;
+      transition:transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+    }
+    .card:hover{transform:translateY(-2px);border-color:#2b3972;box-shadow:0 8px 20px rgba(0,0,0,.35)}
+    .team{font-weight:700;font-size:16px;line-height:1.2}
+    .meta{display:flex;gap:8px;flex-wrap:wrap}
+    .badge{font-size:11px;border:1px solid #2a396e;border-radius:999px;padding:4px 8px;background:#0b1433}
+    .topic{font-size:13px;color:#dbeafe}
+    .captain{font-size:13px;color:#cbd5e1}
+    .actions{margin-top:auto;display:flex;gap:10px}
+    .btn{
+      display:inline-flex;align-items:center;justify-content:center;gap:8px;
+      padding:9px 12px;border-radius:10px;border:1px solid #274289;background:linear-gradient(180deg,#1a2e66,#152759);
+      color:white;text-decoration:none;font-weight:600;font-size:14px;cursor:pointer;
+      transition:.2s transform,.2s box-shadow,.2s border-color;
+    }
+    .btn:hover{transform:translateY(-1px);box-shadow:0 8px 16px rgba(22,78,170,.35);border-color:#3857b6}
+    .btn.secondary{background:#0f1938;border-color:#253059}
+    .footer{margin-top:26px;color:var(--muted);font-size:12px;text-align:center}
+    @media (max-width:800px){
+      .filters{grid-template-columns:1fr 1fr;grid-auto-rows:auto}
+      .toggle{justify-content:flex-start}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Studentská videa – přehled</h1>
+        <div class="subtitle">Filtrovat podle tématu, třídy nebo názvu týmu. Kliknutím otevřeš video na Google Drive.</div>
+      </div>
+    </header>
+
+    <section class="panel">
+      <div class="filters">
+        <div class="field">
+          <label for="topic">Téma</label>
+          <select id="topic"><option value="">Všechna témata</option></select>
+        </div>
+        <div class="field">
+          <label for="class">Třída (z kapitána)</label>
+          <select id="class"><option value="">Všechny třídy</option></select>
+        </div>
+        <div class="field">
+          <label for="search">Hledat tým</label>
+          <input id="search" type="text" placeholder="Začni psát název týmu…" />
+        </div>
+        <div class="toggle">
+          <input type="checkbox" id="showCaptain" checked />
+          <label for="showCaptain">Zobrazit kapitána</label>
+        </div>
+      </div>
+      <div class="chips" id="activeFilters"></div>
+      <div class="count" id="count"></div>
+    </section>
+
+    <section class="grid" id="grid"></section>
+
+    <div class="footer">Tip: Drž <b>Ctrl/Cmd</b> a klikni pro otevření více videí do nových karet.</div>
+  </div>
+
+  <script>
+    // --- Zdrojová data (z poskytnuté tabulky) ---
+    const RAW = [
+      { team:"Girlspower", captain:"Vanesa Kuljová 4.A", url:"https://drive.google.com/open?id=1QHcfiobT4K2AyaQchbVXO7NmHbB8zB2Y", topic:"1735 – Baroko, osvícenství" },
+      { team:"पूर्ण सिनेमा", captain:"Karolina Mišurová 4.A.", url:"https://drive.google.com/open?id=1LNIQV59-EylTyFlCl81GfySM2wV6sXuz", topic:"1848 – Revoluční nálady" },
+      { team:"Respekt", captain:"Veronika Čermáková 1.C", url:"https://drive.google.com/open?id=1HMZYG5vuZD8aOPLNc9UXGWDm99yNdY8W", topic:"1918–1938 – První republika" },
+      { team:"Ušínci", captain:"Lukáš Vejslík 1.C", url:"https://drive.google.com/open?id=1zOP31Pi1qVQJcZ7L2xpczISdAe_rvGSx", topic:"1939 – Okupace" },
+      { team:"Puňťové", captain:"Jakub Neubauer 3.D", url:"https://drive.google.com/open?id=11_dbDMzbQtaMndLiDUOig_7XVZAV5fli", topic:"1950 – Komunistické Československo" },
+      { team:"Maturantky", captain:"Šarlota Valentová 4.D", url:"https://drive.google.com/open?id=1EmAuwTAiABSyRZgbQeef9fYB5nya0-Cm", topic:"1968 – Pražské jaro" },
+      { team:"Kačúrovci", captain:"Štěpán Kamp 2.C", url:"https://drive.google.com/open?id=1cAU9-4T5LQYVW2rDtssrqBnO953k1ALp", topic:"1975–1988 – Normalizace" },
+      { team:"Síla Přátelství", captain:"Adam Atia 4.D", url:"https://drive.google.com/open?id=1tKX4biaLye4gJXrLvyu6tjQYDjtLIMoY", topic:"1989 – Sametová revoluce" },
+      { team:"Bosses", captain:"Michal Štefan 1.D", url:"https://drive.google.com/open?id=1_loDBuyLpTVB5QWshyJqiiuZBUcOQ1AU", topic:"1735 – Baroko, osvícenství" },
+      { team:"Banshees", captain:"Sofia Herko 2.C", url:"https://drive.google.com/open?id=1hwo6IYVpgxDnYgo_6dwPSmE-Q0ONEPXA", topic:"1848 – Revoluční nálady" },
+      { team:"Hograjdeři", captain:"Barbora Sedláková 1.D", url:"https://drive.google.com/open?id=1RIfaROLoGqz5sBLtoYPkDcZGRSZdlud4", topic:"1918–1938 – První republika" },
+      { team:"Kluci s párkem", captain:"Oliver Jansík 1.D", url:"https://drive.google.com/open?id=1Gt4JGqdl4TVmEtfeOn0Lic4TPpJmzIP3", topic:"1939 – Okupace" },
+      { team:"Anti-Ferenc", captain:"Adam Stránský 6.A", url:"https://drive.google.com/open?id=1rvUkRtGquMRVZIp9CtznCaCLWDWbZng9", topic:"1950 – Komunistické Československo" },
+      { team:"Ben Dover", captain:"Sára Zezulová 5.A", url:"https://drive.google.com/open?id=1kO1gZkhiOOeBG4-jTIczfOmccXD1QTxI", topic:"1968 – Pražské jaro" },
+      { team:"To vyspíš", captain:"Anna Čechová 5.A", url:"https://drive.google.com/open?id=1eG2xqEtPOR8zDn7YNFK84MtfruXeuuun", topic:"1975–1988 – Normalizace" },
+      { team:"Rodina", captain:"Adam Sochor 3.C", url:"https://drive.google.com/open?id=1mgoPL-mfatyUJgzTJu7bwNgZFMNdR6RM", topic:"1989 – Sametová revoluce" },
+      { team:"Na koho hraješ na klavír", captain:"Jindřich Venc 6.A", url:"https://drive.google.com/open?id=1O4yd9WFySoJ8rlTQXKgxrZAPfNrxMLk3", topic:"1735 – Baroko, osvícenství" },
+      { team:"Unicorni 🦄", captain:"Květa Vršitá 2.D", url:"https://drive.google.com/open?id=1KNAIskS52BWYWYC0tQi3-E0J4zgNJ1u4", topic:"1848 – Revoluční nálady" },
+      { team:"Povoláním děti", captain:"Sophie Jeanne Denby 4.A", url:"https://drive.google.com/open?id=1Ld7tSoeGGAvYR2yo6nc7ZFdQyfRz6Obb", topic:"1918–1938 – První republika" },
+      { team:"Dream team 2.D", captain:"Tomáš Koumar 2.D", url:"https://drive.google.com/open?id=1xtptpvKGSPqpN1Ew0o4m6GYiPspXBGBg", topic:"1939 – Okupace" },
+      { team:"Sypalo!", captain:"Adam  Přemysl Denemark 3.D", url:"https://drive.google.com/open?id=1WimTqdmzxTFkaBjCyP6uG2z3Y_wvDOS6", topic:"1950 – Komunistické Československo" },
+      { team:"3.C TLAB", captain:"Lucie Doležálková 3.C", url:"https://drive.google.com/open?id=11Le89l-C81c3sID2vmGsxFnsFnDhkG1y", topic:"1968 – Pražské jaro" },
+      { team:"Lachtani", captain:"František Vodička 4.C", url:"https://drive.google.com/open?id=1L_u5qpJuUb4C8JzCnIS6R2LvGRDCMjMy", topic:"1975–1988 – Normalizace" },
+      { team:"KSN", captain:"Ivan Dolejš 3.C", url:"https://drive.google.com/open?id=1SH9hvUWvcFbR_X3tOhMCVNn3B3lGUrOV", topic:"1989 – Sametová revoluce" },
+      { team:"ghb insideři", captain:"Petr Blažek 2.C", url:"https://drive.google.com/open?id=18gZNOLsQcl4v74AKS7P82yPy4335R29G", topic:"1735 – Baroko, osvícenství" },
+      { team:"Proč?", captain:"Nela Krejčová 3.C", url:"https://drive.google.com/open?id=1RKG6zVHor9kuOHWyCfx7NibbAjjJhQ32", topic:"1848 – Revoluční nálady" },
+      { team:"modrý dragoni", captain:"Karolína Čáslavská 6.A", url:"https://drive.google.com/open?id=1Mmn6ej_QAp3VGF63ejMz2xVyQDt3o7jy", topic:"1918–1938 – První republika" },
+      { team:"Mike Literus", captain:"Kateřina Hálová 7.A", url:"https://drive.google.com/open?id=17uD6U7LdYMoe6kIkeewd_jiV1tjo1S7h", topic:"1939 – Okupace" },
+      { team:"Dablí už není práskač", captain:"Vojtěch Trachtulec 7.A", url:"https://drive.google.com/open?id=1kULSCU7FgzKF5iWB6tDOgIivqxmiH1AR", topic:"1950 – Komunistické Československo" },
+      { team:"Elita", captain:"Marie Čápová 2.D", url:"https://drive.google.com/open?id=1cadRpYUd4m4felxgiXpiFXmRu8iMPF_8", topic:"1968 – Pražské jaro" },
+      { team:"Dream team 2.C", captain:"Adéla Pavlisová 2.C", url:"https://drive.google.com/open?id=1nlfOrm7F_NeIfppmaVsOIlalTc5GL-ad", topic:"1975–1988 – Normalizace" },
+      { team:"Mike Roddick´s team", captain:"Šimon Vožický 8.A", url:"https://drive.google.com/open?id=1NmkT73HLdp7MgIadub3O5WiN98FKh9hF", topic:"1989 – Sametová revoluce" },
+      { team:"To je jedno", captain:"Eliška Beránková 1.C", url:"https://drive.google.com/open?id=1WBb8n-p-hNVjQZmHT4YSLObll06Kvc8q", topic:"1735 – Baroko, osvícenství" },
+      { team:"5 lidí a Kuba", captain:"Jakub Vorel 5.A", url:"https://drive.google.com/open?id=18U0MryZjAVbG5eMZjKzY8eUbDQV1vxgK", topic:"1848 – Revoluční nálady" },
+    ];
+
+    // --- Pomocné funkce ---
+    const trim = s => (s ?? "").toString().trim();
+
+    function extractClass(captain){
+      // najdi výskyt "číslo.tečka písmeno" – např. 4.A, 1.C, 7.A (povol drobný šum, např. 4.A.)
+      const m = trim(captain).match(/(\d+\.\s*[A-Z])\.?/i);
+      return m ? m[1].replace(/\s+/g,'') : "nezjištěno";
+    }
+
+    function normalizeData(rows){
+      return rows.map(r => {
+        const team = trim(r.team);
+        const captain = trim(r.captain).replace(/^"+|"+$/g,''); // odstraň uvozovky na okrajích
+        const url = trim(r.url);
+        const topic = trim(r.topic).replace(/\s+/g,' ').replace(/\s–\s/g,' – ');
+        return { team, captain, url, topic, class: extractClass(captain) };
+      });
+    }
+
+    const DATA = normalizeData(RAW).sort((a,b)=>a.team.localeCompare(b.team,'cs'));
+
+    // --- UI prvky ---
+    const topicSel = document.getElementById('topic');
+    const classSel = document.getElementById('class');
+    const searchInp = document.getElementById('search');
+    const showCaptain = document.getElementById('showCaptain');
+    const grid = document.getElementById('grid');
+    const countBox = document.getElementById('count');
+    const activeFilters = document.getElementById('activeFilters');
+
+    // Naplnění dropdownů unikátními hodnotami
+    function unique(arr){ return [...new Set(arr)] }
+    function fillSelectOptions(sel, values){
+      values.forEach(v=>{
+        const opt = document.createElement('option');
+        opt.value = v; opt.textContent = v;
+        sel.appendChild(opt);
+      });
+    }
+
+    fillSelectOptions(topicSel, unique(DATA.map(x=>x.topic)).sort((a,b)=>a.localeCompare(b,'cs')));
+    fillSelectOptions(classSel, unique(DATA.map(x=>x.class)).sort((a,b)=>{
+      // řaď přirozeně podle čísla a písmena, "nezjištěno" na konec
+      if(a==="nezjištěno") return 1;
+      if(b==="nezjištěno") return -1;
+      const [an,al]=a.split('.'); const [bn,bl]=b.split('.');
+      if(+an!==+bn) return +an - +bn;
+      return al.localeCompare(bl,'cs');
+    }));
+
+    function applyFilters(){
+      const t = topicSel.value;
+      const c = classSel.value;
+      const q = searchInp.value.toLowerCase();
+
+      const filtered = DATA.filter(row=>{
+        const okTopic = !t || row.topic===t;
+        const okClass = !c || row.class===c;
+        const okSearch = !q || row.team.toLowerCase().includes(q);
+        return okTopic && okClass && okSearch;
+      });
+
+      renderActiveFilters();
+      renderCards(filtered);
+      countBox.textContent = `Zobrazeno ${filtered.length} z ${DATA.length} týmů`;
+    }
+
+    function renderActiveFilters(){
+      activeFilters.innerHTML = "";
+      const chips = [];
+      if(topicSel.value) chips.push({label:"Téma",value:topicSel.value, clear:()=>{topicSel.value=""; applyFilters();}});
+      if(classSel.value) chips.push({label:"Třída",value:classSel.value, clear:()=>{classSel.value=""; applyFilters();}});
+      if(searchInp.value) chips.push({label:"Hledání",value:searchInp.value, clear:()=>{searchInp.value=""; applyFilters();}});
+
+      chips.forEach(ch=>{
+        const el = document.createElement('span');
+        el.className = 'chip';
+        el.innerHTML = `<b>${ch.label}:</b> ${ch.value} &nbsp; <a href="#" style="text-decoration:none;color:#9fd6ff">✕</a>`;
+        el.querySelector('a').addEventListener('click',e=>{e.preventDefault(); ch.clear();});
+        activeFilters.appendChild(el);
+      });
+    }
+
+    function openVideo(url){
+      if(!url) return;
+      // Bezpečné otevření do nové karty
+      const a = document.createElement('a');
+      a.href = url; a.target = "_blank"; a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    function renderCards(rows){
+      grid.innerHTML = "";
+      rows.forEach(row=>{
+        const card = document.createElement('article');
+        card.className = "card";
+
+        const team = document.createElement('div');
+        team.className = "team";
+        team.textContent = row.team;
+
+        const meta = document.createElement('div');
+        meta.className = "meta";
+        const cls = document.createElement('span');
+        cls.className = "badge";
+        cls.textContent = `Třída: ${row.class}`;
+        const linkChip = document.createElement('span');
+        linkChip.className = "badge";
+        linkChip.textContent = "Google Drive";
+
+        meta.append(cls, linkChip);
+
+        const topic = document.createElement('div');
+        topic.className = "topic";
+        topic.textContent = row.topic;
+
+        const captain = document.createElement('div');
+        captain.className = "captain";
+        captain.textContent = `Kapitán: ${row.captain}`;
+
+        const actions = document.createElement('div');
+        actions.className = "actions";
+        const btn = document.createElement('a');
+        btn.className = "btn";
+        btn.href = row.url;
+        btn.target = "_blank";
+        btn.rel = "noopener";
+        btn.innerHTML = "Otevřít video";
+        const copy = document.createElement('button');
+        copy.className = "btn secondary";
+        copy.type = "button";
+        copy.textContent = "Kopírovat odkaz";
+        copy.addEventListener('click', async ()=>{
+          try{
+            await navigator.clipboard.writeText(row.url);
+            copy.textContent = "Zkopírováno ✓";
+            setTimeout(()=>copy.textContent="Kopírovat odkaz",1200);
+          }catch(e){ alert("Nepodařilo se zkopírovat odkaz."); }
+        });
+        actions.append(btn, copy);
+
+        card.append(team, meta, topic);
+        if(showCaptain.checked) card.append(captain);
+        card.append(actions);
+
+        // klik na odznak "Google Drive" také otevře video
+        linkChip.style.cursor="pointer";
+        linkChip.addEventListener('click', ()=>openVideo(row.url));
+
+        grid.appendChild(card);
+      });
+    }
+
+    // Události
+    topicSel.addEventListener('change', applyFilters);
+    classSel.addEventListener('change', applyFilters);
+    searchInp.addEventListener('input', applyFilters);
+    showCaptain.addEventListener('change', applyFilters);
+
+    // Inicializace
+    applyFilters();
+  </script>
+</body>
+</html>
